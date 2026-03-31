@@ -1,0 +1,73 @@
+// src/server.js
+const express = require("express");
+const cors = require("cors");
+const mongoose = require("mongoose");
+require("dotenv").config();
+
+const app = express();
+
+// Log all incoming requests
+app.use((req, res, next) => {
+  console.log("Incoming:", req.method, req.url);
+  next();
+});
+
+app.use(cors());
+app.use(express.json());
+
+// MongoDB connection
+const MONGO_URI = process.env.MONGO_URI;
+
+if (!MONGO_URI) {
+  console.error("❌ MONGO_URI is not set in .env");
+  process.exit(1);
+}
+
+mongoose
+  .connect(MONGO_URI, {
+    ssl: true,
+    tlsAllowInvalidCertificates: true,
+    serverSelectionTimeoutMS: 15000,
+  })
+  .then(() => console.log("✅ MongoDB connected successfully"))
+  .catch((err) => console.error("❌ MongoDB connection error:", err.message));
+
+// Import Routes & Controllers
+const authRoutes = require("./routes/authRoutes");
+const {
+  createResume,
+  getResumesByUser,
+  updateResume,
+} = require("./controllers/resumeController");
+
+// Use Auth Routes
+app.use("/api/auth", authRoutes);
+
+// Resume Routes
+// Create resume
+app.post("/api/resumes", createResume);
+
+// Get all resumes of a user
+app.get("/api/resumes/user/:userId", getResumesByUser);
+
+// Update resume via PUT
+app.put("/api/resumes/:resumeId", updateResume);
+
+// ✅ Alternate update route via POST
+app.post("/api/resumes/:resumeId/update", updateResume);
+
+// Test route
+app.get("/", (req, res) => {
+  res.json({ message: "FresherPro backend is running ✅" });
+});
+
+// Debug POST test
+app.post("/test-register", (req, res) => {
+  console.log("⚡ Test route hit with body:", req.body);
+  res.json({ message: "Test register working", data: req.body });
+});
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`FresherPro server running on port ${PORT}`);
+});
